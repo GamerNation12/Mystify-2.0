@@ -71,6 +71,12 @@ jobs:
           name: mystify-linux
           path: mystify-linux.tar.gz
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        with:
+          name: mystify-windows
+          path: target/release/Mystify.exe
+          if-no-files-found: error
       - name: Pack the Mac app
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: ./scripts/package-macos.sh target/{aarch64,x86_64}-apple-darwin/release/Mystify
