@@ -96,3 +96,11 @@ fn our_own_files_are_there() {
     assert!(colors.contains("--spice-button:#1db954;--spice-rgb-button:29,185,84;"), "{colors}");
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+fn spicetify_steps_over_frames_of_other_sites() {
+    let original = include_str!("../spicetify/spicetifyWrapper.js");
+    // A newer Spicetify may write this differently, and then the patch has to follow.
+    assert_eq!(patch::spicetify(original).matches("Object.values(e).filter(x=>").count(), 2);
+    assert!(!patch::spicetify(original).contains("return Object.values(e)}"));
+}

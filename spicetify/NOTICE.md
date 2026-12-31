@@ -9,6 +9,9 @@ These files come from [spicetify/cli](https://github.com/spicetify/cli) at commi
 - `css-map.json`: unchanged.
 - `extra.css`: the styles that `src/preprocess/preprocess.go` adds.
 
+When the app hands out `spicetifyWrapper.js`, `patch::spicetify` in `src/patch.rs` changes one line so that
+it steps over frames of other sites. The file here stays as it came.
+
 `src/patch.rs` of this project follows the patterns of `src/preprocess/preprocess.go` and
 `src/apply/apply.go`, so it is under the LGPL 2.1 too.
 

@@ -138,7 +138,7 @@ impl Source {
         }
         // Spicetify has to be there before the first line of Spotify's code.
         let config = serde_json::json!({ "version": "Dev", "current_theme": "marketplace", "color_scheme": "", "extensions": [], "custom_apps": patch::APPS, "check_spicetify_update": false });
-        format!("{}\nSpicetify.Config={config};\n{}\n{code}", include_str!("../spicetify/spicetifyWrapper.js"), include_str!("../page/loader.js"))
+        format!("{}\nSpicetify.Config={config};\n{}\n{code}", patch::spicetify(include_str!("../spicetify/spicetifyWrapper.js")), include_str!("../page/loader.js"))
     }
 }
 /// Something that is different for every build with different patches.

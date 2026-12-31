@@ -189,3 +189,10 @@ pub fn js(code: &str) -> (String, Report) {
     replace(&mut s, &mut r, "subtext color", 0, re!(r##""#b3b3b3""##), |_| r#" getComputedStyle(document.body).getPropertyValue("--spice-subtext").trim()"#.into());
     (class_names(&s, true), r)
 }
+
+/// Spicetify's own code. It looks through everything that Spotify's modules hold, and one of them holds
+/// the window. On the web that has frames of other sites, such as Google's check for robots, and touching
+/// one of those is an error that would end Spicetify's start.
+pub fn spicetify(code: &str) -> String {
+    code.replace("try{return Object.values(e)}catch", "try{return Object.values(e).filter(x=>{try{return x?.$$typeof,!0}catch{return!1}})}catch")
+}
