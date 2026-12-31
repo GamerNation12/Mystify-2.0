@@ -128,6 +128,9 @@ impl Desk {
             let url = std::mem::take(&mut self.v.theme_install_url);
             self.jobs.install_from_url(url, true, None);
         }
+        if action(ui, tr("Spicetify Marketplace"), Icon::Palette, true) {
+            self.visit(Route::extension(marketplace::THEMES));
+        }
         if pill(
             ui,
             "theme-browse-community",

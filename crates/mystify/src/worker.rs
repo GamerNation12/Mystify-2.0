@@ -73,6 +73,10 @@ pub enum Event {
     PickedExtension(Option<String>),
     PickedBackground(Option<String>),
     PickedTheme(Option<String>),
+    /// A page of the marketplace.
+    MarketFound(marketplace::Kind, usize, Result<marketplace::Found, String>),
+    /// Files for some of its cards.
+    MarketLoaded(marketplace::Kind, Vec<(String, marketplace::Content)>),
     UrlInstalled {
         is_theme: bool,
         update_file: Option<String>,

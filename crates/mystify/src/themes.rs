@@ -6,6 +6,7 @@ use crate::model::BackgroundMotionStyle;
 
 mod editor;
 pub mod files;
+pub mod spicetify;
 mod gallery;
 pub use files::{folder, is_own, Library, PICTURE};
 

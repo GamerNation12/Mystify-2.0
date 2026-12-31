@@ -45,6 +45,7 @@ Header comments at the top of the file populate the card and detail page inside 
 | `// @category` / `@tags` | Optional | Comma-separated badges (e.g. `Playback, Automation`) |
 | `// @image` / `@screenshot` | Optional | Preview image filename in `extensions/` or public `https://` image URL |
 | `// @example` / `@usage` | Optional | Usage tip shown on the detail page (`Title: details` or plain text; repeatable) |
+| `// @engine` | Optional | `browser` for a web page, `native` for none. Mystify decides if it is missing |
 | `// @permission` | Recommended | Explicit permission list (`none`, `library`, `playlists`, `network`) |
 
 ## Permissions & sandbox limits
@@ -187,7 +188,24 @@ Color helpers: `theme.readable(color, bg, minContrast)`, `theme.shade(color, lig
 
 ## Spicetify compatibility
 
-Because `Spicetify` aliases `Mystify`, many Spicetify extensions that work with playback, queues, playlists, Liked Songs, context menus, or keyboard shortcuts run with minimal or zero changes. Extensions that rely on browser DOM (`document`, `window`, HTML injection, React/webpack internals) will not run because Mystify renders natively on the GPU — port those UI pieces to `Mystify.settings`, `Mystify.ui.showModal`, and `Mystify.theme`.
+Because `Spicetify` aliases `Mystify`, extensions that work with playback, queues, playlists, Liked Songs, context menus, or keyboard shortcuts run with minimal or zero changes.
+
+Get them from **Extensions → Marketplace**, which lists what the [Spicetify Marketplace](https://github.com/spicetify/marketplace) does, or press **Import from Spicetify** there to bring over the extensions you use and all your themes.
+
+### Extensions that need a web page
+
+Scripts that use `document`, React, `MutationObserver` and the like run in a page of their own, in the WebView2 browser that comes with Windows. Mystify finds out by itself; `// @engine browser` or `// @engine native` at the top decides it. On Linux and macOS these extensions do not run.
+
+| In the page | What happens |
+| --- | --- |
+| Buttons in Spotify's top bar, sidebar, or player bar | Show up as native buttons in Mystify |
+| `PopupModal`, full-screen views, and anything large added to the page | Open in a window of the extension |
+| `React`, `ReactDOM`, `ReactComponent`, `Tippy`, `Locale`, `Snackbar`, `Platform.*` | There, the parts extensions use most |
+| `CosmosAsync.get("https://api.spotify.com/v1/…")` | Reads the public catalog with the `library` permission. The account (`/me`) stays closed, and extensions never see the login |
+| Changes to Spotify's own screens, such as track lists | No effect: the elements are there to be found, but nobody sees them |
+| `GraphQL`, `getAudioData`, `sp://`, `wg://`, `spclient`, removing songs from the queue | Refused with an error |
+
+Permissions count in the page too. Without `network` it cannot load anything but Spotify's covers.
 
 ## Complete example extensions
 

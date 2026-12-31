@@ -1,6 +1,6 @@
 # App Architecture & Contributing Guide
 
-Mystify is a native Rust desktop application rendered directly on the GPU with `wgpu` through the vendored `rust-glass` UI library — no Electron, no embedded browser, and no DOM.
+Mystify is a native Rust desktop application rendered directly on the GPU with `wgpu` through the vendored `rust-glass` UI library — no Electron and no DOM. The one exception is `extensions/web`, which opens WebView2 for extensions that need a page.
 
 ## Workspace layout
 
@@ -37,7 +37,8 @@ The repository is a Cargo workspace with five crates plus a vendored UI toolkit:
 | `menus/` | Context menus (`options.rs`, `submenu.rs`, `actions.rs`, `dialogs.rs`) |
 | `settings.rs` & `everyday.rs` | Tabbed Settings pages, Ctrl+F settings search, everyday playback toggles, automatic theme schedule |
 | `css.rs` & `themes/` | CSS variable parser, hot-reloading `CssWatcher`, theme gallery (`gallery.rs`), no-code editor (`editor.rs`), file I/O (`files.rs`) |
-| `extensions/` | QuickJS sandbox (`engine.rs`), native API bridge (`bridge.rs`), Extensions gallery UI (`ui.rs`) |
+| `extensions/` | QuickJS sandbox (`engine.rs`), native API bridge (`bridge.rs`), Extensions gallery UI (`ui.rs`), pages for extensions that need one (`web/`, Windows only) |
+| `marketplace.rs` & `spicetify.rs` | Spicetify Marketplace from GitHub, import from an existing Spicetify; `themes/spicetify.rs` converts `color.ini` |
 | `crash.rs` & `debug_info.rs` | Global panic hook with backtrace & breadcrumbs (`logs/last-crash.log`), privacy-safe `Copy debug info` |
 | `i18n/` | Localization loader (`mod.rs`) and 12 translation JSON catalogs (`de.json`, `es.json`, `fr.json`, `hi.json`, `id.json`, `it.json`, `ja.json`, `pl.json`, `pt.json`, `ru.json`, `tr.json`, `zh.json`) |
 

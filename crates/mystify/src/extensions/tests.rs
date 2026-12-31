@@ -30,6 +30,9 @@ fn temp() -> PathBuf {
     dir
 }
 fn start_in(dir: &std::path::Path, code: &str) -> Bench {
+    start_as(dir, code, false)
+}
+fn start_as(dir: &std::path::Path, code: &str, web: bool) -> Bench {
     let (tx, calls) = mpsc::channel();
     let start = Start {
         run: 7,
@@ -38,6 +41,8 @@ fn start_in(dir: &std::path::Path, code: &str) -> Bench {
         storage: dir.join("test.json"),
         log: dir.join("test.log"),
         info: json!({ "name": "Test", "version": "1", "language": "en", "state": state(&a_song("one", false), true, 1000), "queue": [song(&a_song("two", false), None)] }),
+        web,
+        network: false,
     };
     Bench { handle: Handle::start(start, tx, Arc::new(|| ())).unwrap(), calls, storage: dir.join("test.json") }
 }
@@ -649,4 +654,66 @@ fn a_theme_cannot_control_the_app() {
     assert_eq!(all.theme.as_ref().map(|f| f.file.as_str()), Some("theme-gallery-dynamic"));
     all.set_theme(theme("gallery:terminal").as_ref());
     assert!(all.theme.is_none(), "this one has no script");
+}
+#[test]
+fn it_is_clear_who_needs_a_page() {
+    for page in ["document.title", "if (x) new MutationObserver(f)", "const r = Spicetify.React;", "import('https://a.b/c.js')", "/* hi */ el.innerHTML = 1", "// @engine browser\nalert(1)"] {
+        assert!(Meta::parse("a.js", page).web, "{page}");
+    }
+    for script in ["Spicetify.Player.next()", "// document.title\nalert(1)", "/* document.body\n React */ alert(1)", "mydocument.x()", "// @engine native\ndocument.title"] {
+        assert!(!Meta::parse("a.js", script).web, "{script}");
+    }
+    // Those that come with the app stay without one.
+    let dir = temp();
+    for f in scan(&dir, &mut Default::default()).iter().filter(|f| f.bundled) {
+        assert!(!f.meta.web, "{}", f.file);
+    }
+}
+#[cfg(not(windows))]
+#[test]
+fn elsewhere_it_says_that_there_is_no_browser() {
+    assert!(start_as(&temp(), "document.title", true).end().contains("only has on Windows"));
+}
+/// With the browser engine of the system: what goes in, what comes out, and what is kept.
+#[cfg(windows)]
+#[test]
+fn a_page_works_like_that_of_spotify() {
+    let dir = temp();
+    let b = start_as(
+        &dir,
+        r#"
+        const { React, ReactDOM } = Spicetify;
+        const box = document.createElement("div");
+        ReactDOM.createRoot(box).render(React.createElement("b", null, "drawn"));
+        setTimeout(() => {
+            alert([box.innerHTML, Spicetify.Player.data.item.name, localStorage.getItem("n"), isSecureContext].join("|"));
+            localStorage.setItem("n", "kept");
+            const own = document.createElement("button");
+            own.title = "Mine";
+            own.onclick = () => alert("clicked");
+            document.querySelector(".main-nowPlayingBar-extraControls").append(own);
+            Spicetify.Player.addEventListener("onplaypause", () => alert("paused"));
+        }, 300);
+        "#,
+        true,
+    );
+    let next = || {
+        let call = b.calls.recv_timeout(Duration::from_secs(60)).expect("the browser answers").1;
+        b.handle.handled();
+        call
+    };
+    let said = || match next() {
+        Call::Notify { text, .. } => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(said(), "<b>drawn</b>|Song one||true");
+    let Call::Button(button) = next() else { panic!("no button") };
+    assert_eq!(button.label, "Mine");
+    b.handle.send(&json!({ "type": "click", "id": button.id }));
+    assert_eq!(said(), "clicked");
+    b.handle.send(&json!({ "type": "state", "state": state(&a_song("one", false), false, 2000) }));
+    assert_eq!(said(), "paused");
+    let storage = b.storage.clone();
+    drop(b);
+    assert!(std::fs::read_to_string(storage).unwrap().contains("kept"), "written before it ends");
 }

@@ -2474,7 +2474,7 @@ Mystify.theme.set({ accent: "#ffb347" });
     let dir = extensions::folder();
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("greeter.js"), CODE).unwrap();
-    std::fs::write(dir.join("old.js"), "// @name Needs a web page\ndocument.body.append('x')").unwrap();
+    std::fs::write(dir.join("old.js"), "// @name Needs a web page\n// @engine native\ndocument.body.append('x')").unwrap();
     let skin = if std::env::var("LAB_SKIN").is_ok_and(|s| s == "spotify") { (Skin::Spotify, "spotify") } else { (Skin::Glass, "glass") };
     let mut w = Walk::playing(NORMAL).await;
     w.desk().extra.skin = Some(skin.0);
@@ -2518,6 +2518,33 @@ Mystify.theme.set({ accent: "#ffb347" });
     w.wait().await;
     assert!(w.desk().extensions.buttons().is_empty());
     assert_ne!(accent_color(), Color::hex(0xffb347));
+}
+
+/// The marketplace with what is on GitHub right now.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs MYSTIFY_FIXTURE, a GPU and the internet"]
+async fn marketplace_in_the_app() {
+    for (skin, tag) in [(Skin::Spotify, "spotify"), (Skin::Glass, "glass")] {
+        let mut w = Walk::playing(NORMAL).await;
+        w.desk().extra.skin = Some(skin);
+        w.desk().look = Look::of(skin);
+        for (route, page) in [("", "extensions"), (marketplace::EXTENSIONS, "marketplace"), (marketplace::THEMES, "marketplace-themes")] {
+            w.go(Route::extension(route)).await;
+            for _ in 0..40 {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                w.wait().await;
+                if !route.is_empty() && w.desk().v.marketplace.ready() >= 24 {
+                    break;
+                }
+                if route.is_empty() {
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            w.wait().await;
+            w.save(&format!("130-{tag}-{page}"));
+        }
+    }
 }
 
 /// Every page in the smallest window, where nothing may be cut off, and as the app draws them

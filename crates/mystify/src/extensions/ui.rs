@@ -81,6 +81,10 @@ impl Desk {
     pub fn extensions_page(&mut self, ui: &mut Ui, file: &str) {
         if file.is_empty() {
             self.extensions_catalog(ui);
+        } else if file == marketplace::EXTENSIONS {
+            self.market_page(ui, marketplace::Kind::Extensions);
+        } else if file == marketplace::THEMES {
+            self.market_page(ui, marketplace::Kind::Themes);
         } else {
             self.extension_detail(ui, file);
         }
@@ -113,6 +117,10 @@ impl Desk {
             WHITE,
         );
 
+        let market_w = button_width(ui, tr("Marketplace"), 13.5, 52., 130.);
+        if pill(ui, "ext-market", sub(head, head.width() - switch_w - market_w - 10., 4., market_w, 36.), tr("Marketplace"), Some(Icon::Download), true) {
+            self.go(Route::extension(marketplace::EXTENSIONS));
+        }
         let switcher = sub(head, head.width() - switch_w, 4., switch_w, 36.);
         {
             let mut p = ui.painter();

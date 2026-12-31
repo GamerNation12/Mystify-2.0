@@ -16,7 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const API: &str = include_str!("api.js");
+pub(super) const API: &str = include_str!("api.js");
 const MEMORY: usize = 128 << 20;
 const STACK: usize = 1 << 20;
 /// How long an extension may take to start, and to answer one event.
@@ -24,7 +24,7 @@ const START: Duration = Duration::from_secs(5);
 const TURN: Duration = Duration::from_secs(2);
 /// Calls the app has not got to yet.
 const WAITING: usize = 256;
-const MESSAGE: usize = 2 << 20;
+pub(super) const MESSAGE: usize = 2 << 20;
 const STORAGE: usize = 8 << 20;
 const LOG: u64 = 512 << 10;
 
@@ -313,6 +313,14 @@ pub enum Call {
     },
     CatalogTempos { id: u64, uris: Vec<String> },
     Profile { id: u64 },
+    /// Reads from the catalog of Spotify's Web API.
+    SpotifyGet { id: u64, path: String },
+    /// A link of a web extension that opens a window of its own.
+    #[serde(skip)]
+    OpenUrl { url: String },
+    /// A web extension that loads its page again, which starts it anew.
+    #[serde(skip)]
+    Again,
     SetCoverVideo { #[serde(default)] url: Option<String> },
     SetCoverImage { #[serde(default)] url: Option<String> },
     SetStatusBadge {
@@ -355,6 +363,10 @@ pub struct Start {
     pub log: PathBuf,
     /// Name, version, language and the state of the player.
     pub info: serde_json::Value,
+    /// It needs a web page, see [`super::web`].
+    pub web: bool,
+    /// Whether a web page of it may load things from the internet.
+    pub network: bool,
 }
 /// The app's end of an extension. Dropping it stops the extension.
 pub struct Handle {
@@ -362,19 +374,21 @@ pub struct Handle {
     stop: Arc<AtomicBool>,
     waiting: Arc<AtomicUsize>,
     thread: Option<std::thread::JoinHandle<()>>,
+    web: bool,
 }
 impl Handle {
     pub fn start(start: Start, calls: Sender<(u64, Call)>, wake: Arc<dyn Fn() + Send + Sync>) -> std::io::Result<Self> {
         let (events, rx) = std::sync::mpsc::channel();
+        let web = start.web;
         let (stop, waiting) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
         let out = Out { run: start.run, calls, waiting: waiting.clone(), wake };
         let ends = stop.clone();
         let thread = std::thread::Builder::new().name("mystify-extension".into()).stack_size(8 << 20).spawn(move || {
-            let end = run(&start, &rx, &out, &ends);
+            let end = if start.web { super::web::run(&start, rx, &out, &ends) } else { run(&start, &rx, &out, &ends) };
             let _ = out.calls.send((out.run, Call::Over(end)));
             (out.wake)()
         })?;
-        Ok(Self { events, stop, waiting, thread: Some(thread) })
+        Ok(Self { events, stop, waiting, thread: Some(thread), web })
     }
     pub fn send(&self, event: &serde_json::Value) {
         let _ = self.events.send(event.to_string());
@@ -390,32 +404,52 @@ impl Drop for Handle {
         // Wakes the thread out of its wait.
         let _ = self.events.send(String::new());
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            // A browser can take long to close, and the app does not wait for that. What the
+            // extension stored is written first.
+            let limit = Instant::now() + Duration::from_millis(700);
+            while self.web && !thread.is_finished() && Instant::now() < limit {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if !self.web || thread.is_finished() {
+                let _ = thread.join();
+            }
         }
     }
 }
 
-struct Out {
+pub(super) struct Out {
     run: u64,
     calls: Sender<(u64, Call)>,
     waiting: Arc<AtomicUsize>,
     wake: Arc<dyn Fn() + Send + Sync>,
 }
+impl Out {
+    /// Hands a call to the app, unless too many wait there already.
+    pub fn send(&self, call: Call) -> bool {
+        if self.waiting.fetch_add(1, Relaxed) >= WAITING {
+            self.waiting.fetch_sub(1, Relaxed);
+            return false;
+        }
+        let _ = self.calls.send((self.run, call));
+        (self.wake)();
+        true
+    }
+}
 
 /// What an extension keeps between visits. Written at most once a second and when it ends.
-struct Storage {
+pub(super) struct Storage {
     path: PathBuf,
-    all: BTreeMap<String, String>,
+    pub all: BTreeMap<String, String>,
     size: usize,
     changed: Option<Instant>,
 }
 impl Storage {
-    fn load(path: &Path) -> Self {
+    pub fn load(path: &Path) -> Self {
         let all: BTreeMap<String, String> = std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let size = all.iter().map(|(k, v)| k.len() + v.len()).sum();
         Self { path: path.into(), all, size, changed: None }
     }
-    fn set(&mut self, key: String, value: Option<String>) -> bool {
+    pub fn set(&mut self, key: String, value: Option<String>) -> bool {
         let old = self.all.get(&key).map_or(0, |v| key.len() + v.len());
         let new = value.as_ref().map_or(0, |v| key.len() + v.len());
         if self.size - old + new > STORAGE {
@@ -432,7 +466,11 @@ impl Storage {
         self.changed.get_or_insert_with(Instant::now);
         true
     }
-    fn write(&mut self) {
+    /// Whether something has waited long enough to be written.
+    pub fn due(&self) -> bool {
+        self.changed.is_some_and(|t| t.elapsed() >= Duration::from_secs(1))
+    }
+    pub fn write(&mut self) {
         if self.changed.take().is_none() {
             return;
         }
@@ -446,15 +484,15 @@ impl Storage {
 }
 
 /// The latest run in a text file, for whoever writes the extension.
-struct Log(Option<std::fs::File>, u64);
+pub(super) struct Log(Option<std::fs::File>, u64);
 impl Log {
-    fn create(path: &Path) -> Self {
+    pub fn create(path: &Path) -> Self {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
         Self(std::fs::File::create(path).ok(), 0)
     }
-    fn line(&mut self, text: &str) {
+    pub fn line(&mut self, text: &str) {
         if self.1 < LOG {
             if let Some(file) = &mut self.0 {
                 let text: String = text.chars().take(4000).collect();

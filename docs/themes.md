@@ -229,6 +229,10 @@ Each `theme.set({...})` call replaces the previous script overrides; omitted key
 
 If your script throws an error, Mystify displays the error directly below the theme in **Settings → Appearance**.
 
+## Themes made for Spicetify
+
+**Extensions → Marketplace → Themes** lists community themes for Spicetify. You can also drop the folder of one, or its `color.ini`, onto the window. Mystify turns each color scheme into an `@scheme` of an ordinary theme file that you can edit. The `user.css` of a theme changes Spotify's own page, so its layout, fonts, and effects do not come along, and a theme without colors cannot be converted.
+
 ## Sharing & submitting to the built-in gallery
 
 - **Quick share (no wallpaper):** Click **Copy theme** in Settings and paste the text anywhere. Recipients copy the text and press **Ctrl+V** inside Mystify.

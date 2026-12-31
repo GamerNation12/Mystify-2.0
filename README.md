@@ -4,7 +4,7 @@
 
 # Mystify
 
-**A fast, native Spotify client for Windows — GPU-rendered in Rust with no Electron or Chromium.**
+**A fast, native Spotify client for Windows — GPU-rendered in Rust, not an Electron app.**
 
 [![Latest release](https://img.shields.io/github/v/release/Angelydapeely56/Mystify?style=flat-square&color=b69aff&label=release)](https://github.com/Angelydapeely56/Mystify/releases/latest)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%2F%2011-3787e5?style=flat-square)](#getting-started)
@@ -23,7 +23,7 @@
 
 ## About Mystify
 
-Mystify is an independent desktop client for your Spotify library and local music collection, written from the ground up in Rust. Instead of wrapping a web browser in Electron or Chromium, Mystify draws its interface directly on the GPU using a custom `wgpu` UI toolkit (`rust-glass`). That keeps startup quick, scrolling responsive, and memory and VRAM usage low — even while you leave it open all day alongside games or heavy creative apps.
+Mystify is an independent desktop client for your Spotify library and local music collection, written from the ground up in Rust. Instead of wrapping a web browser in Electron or Chromium, Mystify draws its interface directly on the GPU using a custom `wgpu` UI toolkit (`rust-glass`). That keeps startup quick, scrolling responsive, and memory and VRAM usage low — even while you leave it open all day alongside games or heavy creative apps. Only extensions made for a web page start a browser: the WebView2 that comes with Windows, and just while you have one of them turned on.
 
 Everything you expect from a daily music player lives in one native window: your playlists and local audio files, word-by-word synced lyrics, a 6/12-band equalizer with a live spectrum, Friend Activity, a followed-artist **What's New** feed, local listening stats, and casting to network speakers. You can pin your library beside an album, unpin it to auto-hide on hover, resize the side panel, switch between translucent **Liquid Glass** and the flat **Mystify** layout, or shrink down to a compact mini player while you work.
 
@@ -51,7 +51,8 @@ Everything you expect from a daily music player lives in one native window: your
 
 ### Native Performance & Offline Playback
 
-- **Built directly on the GPU:** Written in Rust with `wgpu`, zero browser processes, fast cached startup, and hardware-accelerated layout and blur shaders.
+- **Spicetify Marketplace:** Browse and install community extensions and themes made for [Spicetify](https://github.com/spicetify/cli) from the **Extensions** tab, or bring over what you already have with **Import from Spicetify**. Each card says what to expect: extensions that depend on Spotify's own screens or private services do not fully work here, and themes bring their colors, not their layout.
+- **Built directly on the GPU:** Written in Rust with `wgpu`, no browser processes unless an extension you turn on needs one, fast cached startup, and hardware-accelerated layout and blur shaders.
 - **Light on RAM and VRAM:** Large cached tracks stream from disk instead of sitting in memory, offscreen cover textures release automatically when minimized or sent to the system tray, and background repaints throttle down while the window is unfocused.
 - **Automatic offline mode & downloads:** Mystify detects connectivity drops automatically and switches to your offline playlist downloads and local music files without needing a restart.
 - **Full local music integration:** Scan local folders (MP3, FLAC, OGG, WAV, M4A), play them alongside Spotify tracks, drag them onto **Liked Songs**, and manage liked local tracks right inside your library.

@@ -139,6 +139,8 @@ impl Desk {
             Event::PickedBackground(None) => (),
             Event::PickedTheme(Some(path)) => self.install_theme(ctx, std::path::Path::new(&path)),
             Event::PickedTheme(None) => (),
+            Event::MarketFound(kind, page, result) => self.v.marketplace.found(kind, page, result),
+            Event::MarketLoaded(kind, contents) => self.v.marketplace.loaded(kind, contents),
             Event::UrlInstalled { is_theme, update_file, result } => {
                 match result {
                     Ok((name, changed)) => {

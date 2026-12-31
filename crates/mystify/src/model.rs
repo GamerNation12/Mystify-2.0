@@ -1908,6 +1908,7 @@ pub struct View {
     pub open_song_release: Option<(Route, Route)>,
     /// Search/filter query inside the Extensions tab.
     pub extensions_query: String,
+    pub marketplace: marketplace::Market,
     /// Whether non-critical startup requests (update check, DJ probe, search history) have been fired.
     pub startup_deferred_done: bool,
     /// Cached sorted/filtered playlist row order keyed by `(tracks_ptr, tracks_len, sort, query)`.

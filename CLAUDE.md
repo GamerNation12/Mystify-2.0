@@ -1,6 +1,8 @@
 # Mystify
 
-A native Spotify client in Rust, with its own interface and no web page inside. `LICENSE` and the
+A native Spotify client in Rust, with its own interface and no web page inside. The one exception
+is `extensions/web`: extensions that need a page get one from the browser engine of Windows, and only
+while such an extension is on. `LICENSE` and the
 `NOTICE.md` files name whose work it builds on; those lines have to stay.
 
 ## Releases

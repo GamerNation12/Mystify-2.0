@@ -11,6 +11,10 @@ const LARGEST: u64 = 256 << 10;
 const MOST: usize = 100;
 const DIM: u8 = 45;
 
+/// The id of a theme that is this file.
+pub fn id_of(file: &str) -> String {
+    format!("{OWN}{file}")
+}
 pub fn folder() -> PathBuf {
     user_data::data_dir().join("themes")
 }

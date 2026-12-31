@@ -38,6 +38,8 @@ rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 cpal = "0.18"
 windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_WinRT", "Win32_Storage_FileSystem", "Media", "Foundation", "Globalization", "Storage_Streams", "Win32_Security", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi"] }
 windows-registry = "0.101"
+# The browser engine of Windows, for extensions that need a page. It is a part of the system.
+webview2-com = "0.39.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"

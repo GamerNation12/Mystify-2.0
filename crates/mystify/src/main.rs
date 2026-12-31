@@ -32,6 +32,7 @@ mod instance;
 #[cfg(feature = "lab")]
 mod lab;
 mod media;
+mod marketplace;
 mod mini;
 mod mixer;
 mod mix_ui;
@@ -74,6 +75,7 @@ mod sidebar;
 mod skin;
 #[cfg(test)]
 mod smoke;
+mod spicetify;
 mod spotify;
 mod themes;
 mod tray;
@@ -1068,7 +1070,10 @@ impl App for Mystify {
     }
     fn file_dropped(&mut self, ctx: &mut Context, p: &std::path::Path) {
         if let Some(d) = self.desk.as_mut() {
-            if p.is_dir() {
+            let theme = if p.is_dir() { Some(p) } else { p.parent().filter(|_| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("color.ini"))) };
+            if theme.is_some_and(|folder| d.add_spicetify_theme(ctx, folder)) {
+                // It was a theme for Spicetify.
+            } else if p.is_dir() {
                 d.add_folder(p.to_string_lossy().into_owned());
                 d.go(Route::Files)
             } else if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("js")) {

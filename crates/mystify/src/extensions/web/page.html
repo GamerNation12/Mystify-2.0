@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="spotify__container--is-desktop encore-dark-theme">
+<head data-m>
+<meta charset="utf-8">
+<title>Mystify</title>
+<style data-m>
+:root {
+  --spice-text: #fff; --spice-subtext: #b3b3b3; --spice-main: #121212; --spice-main-elevated: #242424; --spice-highlight: #1a1a1a;
+  --spice-highlight-elevated: #2a2a2a; --spice-sidebar: #000; --spice-player: #181818; --spice-card: #282828; --spice-shadow: #000;
+  --spice-selected-row: #fff; --spice-button: #1db954; --spice-button-active: #1ed760; --spice-button-disabled: #535353;
+  --spice-tab-active: #333; --spice-notification: #4687d6; --spice-notification-error: #e22134; --spice-misc: #7f7f7f;
+  --spice-rgb-text: 255,255,255; --spice-rgb-subtext: 179,179,179; --spice-rgb-main: 18,18,18; --spice-rgb-main-elevated: 36,36,36;
+  --spice-rgb-highlight: 26,26,26; --spice-rgb-highlight-elevated: 42,42,42; --spice-rgb-sidebar: 0,0,0; --spice-rgb-player: 24,24,24;
+  --spice-rgb-card: 40,40,40; --spice-rgb-shadow: 0,0,0; --spice-rgb-selected-row: 255,255,255; --spice-rgb-button: 29,185,84;
+  --spice-rgb-button-active: 30,215,96; --spice-rgb-button-disabled: 83,83,83; --spice-rgb-tab-active: 51,51,51; --spice-rgb-misc: 127,127,127;
+  --background-base: var(--spice-main); --background-highlight: var(--spice-highlight); --background-elevated-base: var(--spice-main-elevated);
+  --text-base: var(--spice-text); --text-subdued: var(--spice-subtext); --text-bright-accent: var(--spice-button);
+  --essential-base: var(--spice-text); --essential-bright-accent: var(--spice-button);
+  --font-family: "Segoe UI", system-ui, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--spice-main); color: var(--spice-text); font: 14px/1.5 var(--font-family); }
+button { font: inherit; cursor: pointer; }
+a { color: inherit; }
+/* The rooms of Spotify's page are here for extensions to find, but only what they put in is seen. */
+[data-m] { visibility: hidden; }
+[data-view] > :not([data-m]) { visibility: visible; }
+[data-bar], [data-bar] * { visibility: hidden !important; }
+#main { position: fixed; inset: 0; }
+.Root__top-container { display: grid; height: 100%; grid: 64px 1fr 72px / 72px 1fr 0; }
+.Root__globalNav, .Root__now-playing-bar { grid-column: 1 / -1; }
+.Root__main-view { position: relative; overflow: auto; }
+.main-view-container, .main-view-container__scroll-node, .main-view-container__scroll-node-child, .main-view-container main { height: 100%; }
+.main-nowPlayingBar-nowPlayingBar { display: flex; justify-content: space-between; }
+.playback-bar { width: 400px; }
+.progress-bar, .playback-progressbar { height: 12px; }
+#mystify-modal { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; background: var(--spice-main); visibility: visible; }
+#mystify-modal[hidden] { display: none; }
+#mystify-modal header { display: flex; align-items: center; gap: 12px; padding: 16px 24px 8px; }
+#mystify-modal h1 { flex: 1; margin: 0; font-size: 22px; line-height: 1.3; }
+#mystify-modal .main-trackCreditsModal-closeBtn { border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; padding: 8px; border-radius: 6px; }
+#mystify-modal .main-trackCreditsModal-closeBtn:hover { background: var(--spice-highlight-elevated); }
+#mystify-modal .main-trackCreditsModal-mainSection { flex: 1; overflow: auto; padding: 8px 24px 24px; }
+#mystify-modal * { visibility: visible; }
+.m-btn { border: 1px solid var(--spice-misc); border-radius: 500px; padding: 8px 24px; background: none; color: var(--spice-text); font-weight: 700; }
+.m-btn.primary { border-color: transparent; background: var(--spice-button); color: #000; }
+.m-btn:disabled { opacity: .5; cursor: default; }
+.m-menu { min-width: 180px; margin: 0; padding: 4px; list-style: none; background: var(--spice-card); border-radius: 4px; }
+.m-menu button { display: flex; gap: 8px; width: 100%; padding: 10px 12px; border: 0; background: none; color: inherit; text-align: start; }
+.m-menu button:hover { background: rgba(var(--spice-rgb-selected-row), .1); }
+#mystify-idle { position: fixed; inset: 0; display: grid; place-items: center; padding: 32px; text-align: center; color: var(--spice-subtext); visibility: visible; }
+</style>
+</head>
+<body data-view data-m>
+<div id="mystify-idle" data-m></div>
+<div id="main" data-m data-view>
+ <div class="Root encore-dark-theme" data-m data-view>
+  <div class="Root__top-container" data-m data-view>
+   <header class="Root__globalNav global-nav main-topBar-container" data-m data-bar="topbar">
+    <div class="main-topBar-historyButtons main-globalNav-historyButtons" data-m><button class="main-topBar-back" data-testid="top-bar-back-button" aria-label="Go back" data-act="go_back" data-m></button><button class="main-topBar-forward" data-testid="top-bar-forward-button" aria-label="Go forward" data-act="go_forward" data-m></button></div>
+    <div class="main-globalNav-searchSection" data-m><div class="main-globalNav-searchContainer" data-m><button class="main-globalNav-searchHome" data-testid="home-button" aria-label="Home" data-m></button><form role="search" data-m><input type="search" data-testid="search-input" data-m></form></div></div>
+    <div class="main-actionButtons" data-m><button class="main-userWidget-box" data-testid="user-widget-link" data-m></button></div>
+   </header>
+   <nav class="Root__nav-bar" aria-label="Main" data-m data-bar="menu"><div class="main-navBar-navBar" data-m><ul class="main-navBar-list" data-m></ul><div class="main-yourLibraryX-entryPoints main-yourLibraryX-libraryContainer" data-m><div class="main-yourLibraryX-header" data-m></div><div class="main-rootlist-wrapper" role="grid" data-m></div></div></div></nav>
+   <div class="Root__main-view" data-m data-view><div class="main-view-container" data-m data-view><div class="under-main-view" data-m data-view></div><div class="main-view-container__scroll-node os-host" data-m data-view><div class="os-viewport" data-overlayscrollbars-viewport data-m data-view><div class="main-view-container__scroll-node-child" data-m data-view><main tabindex="-1" data-m data-view><section data-m data-view><div class="main-actionBar-ActionBarRow" data-m data-bar="menu"></div></section></main></div></div></div></div></div>
+   <div class="Root__right-sidebar" data-m data-view></div>
+   <div class="Root__now-playing-bar" data-testid="now-playing-bar-container" data-m data-bar="playbar"><footer class="main-nowPlayingBar-container" data-testid="now-playing-bar" data-m><div class="main-nowPlayingBar-nowPlayingBar" data-m>
+    <div class="main-nowPlayingBar-left" data-m><div class="main-nowPlayingWidget-nowPlaying" data-testid="now-playing-widget" data-m><div class="main-coverSlotCollapsed-container" data-m><div class="main-nowPlayingWidget-coverArt" data-m><div class="cover-art" data-m><img class="main-image-image cover-art-image" data-testid="cover-art-image" alt="" data-m></div></div></div><div class="main-nowPlayingWidget-trackInfo main-trackInfo-container" data-m><div class="main-trackInfo-name" data-m><a data-testid="context-item-link" data-m></a></div><div class="main-trackInfo-artists" data-m></div></div><button class="main-addButton-button control-button-heart" data-testid="add-button" aria-label="Save to Liked Songs" data-act="heart" data-m></button></div></div>
+    <div class="main-nowPlayingBar-center" data-m><div class="player-controls main-playerControls" data-testid="player-controls" data-m><div class="player-controls__buttons" data-m><div class="player-controls__left main-playerControls-leftButtons" data-m><button class="main-shuffleButton-button" data-testid="control-button-shuffle" role="checkbox" data-act="shuffle" data-m></button><button class="main-skipBackButton-button" data-testid="control-button-skip-back" data-act="back" data-m></button></div><button class="main-playPauseButton-button" data-testid="control-button-playpause" data-act="toggle" data-m></button><div class="player-controls__right main-playerControls-rightButtons" data-m><button class="main-skipForwardButton-button" data-testid="control-button-skip-forward" data-act="next" data-m></button><button class="main-repeatButton-button" data-testid="control-button-repeat" role="checkbox" data-act="repeat" data-m></button></div></div><div class="playback-bar" data-testid="playback-bar" data-m><div class="playback-bar__progress-time-elapsed main-playbackBarRemainingTime-container" data-testid="playback-position" data-m></div><div class="playback-progressbar progress-bar" data-testid="progress-bar" data-m><div class="x-progressBar-progressBarBg" data-m><div class="x-progressBar-sliderArea" data-m></div></div></div><div class="main-playbackBarRemainingTime-container" data-testid="playback-duration" data-m></div></div></div></div>
+    <div class="main-nowPlayingBar-right" data-m><div class="main-nowPlayingBar-extraControls" data-m><button data-testid="lyrics-button" data-m></button><button data-testid="control-button-queue" data-m></button><div class="main-nowPlayingBar-volumeBar volume-bar" data-testid="volume-bar" data-m><button class="volume-bar__icon-button" data-testid="volume-bar-toggle-mute-button" data-act="mute" data-m></button><div class="progress-bar" data-m></div></div><button data-testid="fullscreen-mode-button" data-m></button></div></div>
+   </div></footer></div>
+  </div>
+ </div>
+</div>
+<div id="mystify-modal" class="GenericModal__overlay" hidden data-m><header data-m><h1 class="main-type-alto" data-m></h1><button class="main-trackCreditsModal-closeBtn" aria-label="Close" data-m>×</button></header><div class="main-trackCreditsModal-mainSection" data-m><div class="main-trackCreditsModal-originalCredits" data-m></div></div></div>
+</body>
+</html>

@@ -40,9 +40,10 @@ You can combine permissions on one line: `// @permission network, library, playl
 ## Extensions made for Spicetify
 
 The interface has the names of Spicetify's, so extensions that control the player, the queue,
-playlists, Liked Songs, menus, or shortcuts can run as they are, or with small changes. Mystify is
-not a web page, though: there is no `document`, no HTML and CSS, no React, and no Spotify-internal
-modules. Use `Mystify.settings` for native extension settings in **Settings → Extensions**, and
+playlists, Liked Songs, menus, or shortcuts can run as they are, or with small changes. Those
+that need a web page (`document`, HTML and CSS, React) get one on Windows, in a small browser that
+runs while they are on. Their buttons show up in Mystify and everything else in a window of its own.
+What changes Spotify's own screens or needs its internal services does not work. Without a page, use `Mystify.settings` for native extension settings in **Settings → Extensions**, and
 `PopupModal.display` / `Mystify.ui.showModal` for native interactive dialogs.
 
 ## What there is

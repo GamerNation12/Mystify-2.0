@@ -13,6 +13,8 @@ mod bridge;
 mod engine;
 mod pages;
 mod ui;
+mod web;
+pub use web::{needed as needs_page, short_hash};
 use pages::CustomPageDef;
 use ui::fields::Act;
 
@@ -62,12 +64,15 @@ pub struct Meta {
     pub network: bool,
     pub library: bool,
     pub playlists: bool,
+    /// Whether it needs a web page and not only the engine for scripts. See [`web`].
+    pub web: bool,
 }
 impl Meta {
     /// Reads `// @name …`, and `// NAME: …` as in the extensions of Spicetify.
     fn parse(file: &str, code: &str) -> Self {
         let mut meta = Self::default();
         let mut asked = false;
+        let mut engine = None;
         for line in code.lines().take(160) {
             let trimmed = line.trim();
             if !(trimmed.is_empty()
@@ -136,6 +141,13 @@ impl Meta {
                         meta.examples.push(ex);
                     }
                 }
+                "engine" if engine.is_none() => {
+                    engine = match value.trim().to_ascii_lowercase().as_str() {
+                        "browser" | "web" => Some(true),
+                        "native" => Some(false),
+                        _ => None,
+                    }
+                }
                 "permission" | "permissions" => {
                     asked = true;
                     for token in value.split(|c: char| c == ',' || c.is_whitespace()) {
@@ -156,14 +168,17 @@ impl Meta {
         if meta.name.is_empty() {
             meta.name = file.trim_end_matches(".js").to_owned()
         }
+        meta.web = engine.unwrap_or_else(|| web::needed(code));
         // Those written for Spicetify do not know that they have to ask.
         if !asked {
             meta.network |= code.contains("fetch(") || code.contains("CosmosAsync");
+            meta.network |= meta.web && ["XMLHttpRequest", "WebSocket", "import(", "https://"].iter().any(|n| code.contains(n));
             let uses_library_api = [
                 "PlaylistAPI",
                 "RootlistAPI",
                 "LibraryAPI",
                 "CurationAPI",
+                "api.spotify.com",
                 "Mystify.playlists",
                 "Mystify.library",
                 "Mystify.catalog",
@@ -242,7 +257,7 @@ fn valid_extension_image(raw: &str) -> bool {
         .and_then(|e| e.to_str())
         .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif"))
 }
-pub(super) fn extension_image_set(raw: &str) -> Option<ImageSet> {
+pub fn extension_image_set(raw: &str) -> Option<ImageSet> {
     if !valid_extension_image(raw) {
         return None;
     }
@@ -450,6 +465,13 @@ impl Extensions {
         self.runs.retain(|r| r.file != file);
         self.scanned = None;
     }
+    /// Looks for new files with the next frame.
+    pub fn scan_soon(&mut self) {
+        self.scanned = None;
+    }
+    pub fn code_of(&self, file: &str) -> Option<&str> {
+        self.list.iter().find(|f| f.file == file).map(|f| &*f.code)
+    }
     pub fn reload_all(&mut self) {
         self.runs.clear();
         self.scanned = None;
@@ -556,6 +578,12 @@ impl Extensions {
         };
         for r in self.runs.iter().filter(|r| r.library || r.playlists) {
             r.send(event.clone());
+        }
+    }
+    /// Brings the window of a web extension to the front.
+    pub fn open_window(&self, run: u64) {
+        if let Some(r) = self.runs.iter().find(|r| r.id == run) {
+            r.send(json!({ "type": "panel_open" }))
         }
     }
     pub fn press_modal(&self, run: u64, id: &str) {
@@ -692,6 +720,8 @@ impl Extensions {
                     "state": told.state,
                     "queue": [],
                 }),
+                web: f.meta.web,
+                network: e.network,
             };
             let waker = self.waker.clone();
             let handle = Handle::start(start, self.calls.0.clone(), Arc::new(move || {
@@ -856,7 +886,17 @@ async fn download(http: reqwest::Client, r: engine::Request) -> Result<Value, St
         }
         body.extend_from_slice(&part)
     }
-    Ok(json!({ "status": status, "url": url, "headers": headers, "body": String::from_utf8_lossy(&body) }))
+    let mut answer = json!({ "status": status, "url": url, "headers": headers });
+    // Pages can use pictures and sound as well.
+    match String::from_utf8(body) {
+        Ok(text) => answer["body"] = text.into(),
+        Err(e) => {
+            use base64::Engine;
+            answer["base64"] = base64::engine::general_purpose::STANDARD.encode(e.as_bytes()).into();
+            answer["body"] = String::from_utf8_lossy(e.as_bytes()).into();
+        }
+    }
+    Ok(answer)
 }
 
 /// How `api.js` writes a key: `ctrl+shift+b`. Ctrl is Command on a Mac.
@@ -1331,6 +1371,16 @@ impl Desk {
             }
             Call::CatalogTempos { id, uris } => {
                 self.dispatch_api(run, id, false, ApiRequest::CatalogTempos { uris })
+            }
+            Call::SpotifyGet { id, path } => self.dispatch_api(run, id, false, ApiRequest::SpotifyGet { path }),
+            Call::Again => {
+                let file = r.file.clone();
+                self.extensions.reload(&file)
+            }
+            Call::OpenUrl { url } => {
+                if let Some(ctx) = ctx.filter(|_| url.starts_with("https://")) {
+                    ctx.host_commands.push(HostCommand::OpenUrl(url))
+                }
             }
             Call::Profile { id } => self.dispatch_api(run, id, false, ApiRequest::Profile),
             Call::Play => {

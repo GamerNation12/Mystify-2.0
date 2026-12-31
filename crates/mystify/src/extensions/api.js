@@ -3,6 +3,8 @@
 (function (host, info) {
     "use strict";
     const global = globalThis;
+    /** Whether this runs in a real page (`web/page.js`), which brings timers and a document of its own. */
+    const web = !!info.web;
     const send = (op, data) => host.send(JSON.stringify({ ...data, op }));
 
     // ---- Errors and the console ----------------------------------------------------------------
@@ -294,9 +296,11 @@
         timers.set(++lastId, { at: Date.now() + wait, every: every ? wait : 0, fn, args });
         return lastId;
     };
-    global.setTimeout = (fn, ms, ...args) => timer(fn, ms, false, args);
-    global.setInterval = (fn, ms, ...args) => timer(fn, ms, true, args);
-    global.clearTimeout = global.clearInterval = (id) => void timers.delete(id);
+    if (!web) {
+        global.setTimeout = (fn, ms, ...args) => timer(fn, ms, false, args);
+        global.setInterval = (fn, ms, ...args) => timer(fn, ms, true, args);
+        global.clearTimeout = global.clearInterval = (id) => void timers.delete(id);
+    }
     global.queueMicrotask ??= (fn) => void Promise.resolve().then(() => run(fn));
 
     if (typeof global.AbortController !== "function") {
@@ -588,7 +592,8 @@
                         if (this.#on) this.#send();
                     },
                 });
-            define(this, "element", pageOnly("The element of a button"));
+            if (web) this.element = info.web.buttonElement(this);
+            else define(this, "element", pageOnly("The element of a button"));
         }
         #send() {
             send("button", { ...this.#state, id: this.#id });
@@ -700,7 +705,7 @@
             return host.keys().length;
         },
     };
-    global.localStorage = storage;
+    Object.defineProperty(global, "localStorage", { value: storage, configurable: true, writable: true });
 
     // ---- Native Extension Settings -------------------------------------------------------------
     const SETTINGS_KEY = "__stopify_settings__";
@@ -812,8 +817,8 @@
             return this.#all[Symbol.iterator]();
         }
     }
-    global.Headers = Headers;
-    global.fetch = async (url, options = {}) => {
+    if (!web) global.Headers = Headers;
+    const ask = async (url, options = {}) => {
         const { method = "GET", headers = {}, body, signal } = options;
         if (signal?.aborted) throw signal.reason ?? new global.DOMException("The operation was aborted.", "AbortError");
         if (body != null && typeof body !== "string") throw new TypeError("The body of a request has to be a string");
@@ -834,6 +839,7 @@
                   );
               })
             : req);
+        if (web) return info.web.response(r);
         return {
             ok: r.status >= 200 && r.status < 300,
             status: r.status,
@@ -844,11 +850,16 @@
             json: async () => JSON.parse(r.body),
         };
     };
+    const SPOTIFY = "https://api.spotify.com/v1/";
+    /** Reads from the catalog of Spotify's Web API, not from the account. The app signs the request. */
+    const spotifyGet = (url) => request("spotify_get", { path: url.slice(SPOTIFY.length) });
+    global.fetch = web ? info.web.fetch(ask, spotifyGet) : ask;
     const cosmos = (method) => async (url, body, headers) => {
         url = String(url);
+        if (method === "GET" && url.startsWith(SPOTIFY) && !/^me\b/.test(url.slice(SPOTIFY.length))) return spotifyGet(url);
         if (!url.startsWith("https://") || /^https:\/\/([a-z0-9-]+\.)*spotify\.com\//i.test(url))
             throw new Error(`${url} needs your Spotify account, which Mystify does not share with extensions. Use Spicetify.Platform.PlaylistAPI / RootlistAPI / LibraryAPI or Mystify.playlists / library / catalog instead.`);
-        const r = await fetch(url, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers }, body: body ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined });
+        const r = await ask(url, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers }, body: body ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined });
         const raw = await r.text();
         try {
             return JSON.parse(raw);
@@ -1069,7 +1080,7 @@
                 act("close_modal");
             },
         },
-        SVGIcons: new Proxy({}, { get: (_, name) => String(name) }),
+        SVGIcons: web ? info.web.icons : new Proxy({}, { get: (_, name) => String(name) }),
         CosmosAsync: { get: cosmos("GET"), post: cosmos("POST"), put: cosmos("PUT"), del: cosmos("DELETE"), patch: cosmos("PATCH") },
         Platform: {
             History,
@@ -1089,7 +1100,7 @@
         },
         Events: { platformLoaded: ready, webpackLoaded: ready },
     };
-    for (const name of ["React", "ReactDOM", "ReactDOMServer", "ReactComponent", "ReactHook", "ReactQuery", "ReactFlipToolkit", "Tippy", "TippyProps", "GraphQL", "Snackbar", "Locale", "classnames", "getAudioData", "colorExtractor"])
+    if (!web) for (const name of ["React", "ReactDOM", "ReactDOMServer", "ReactComponent", "ReactHook", "ReactQuery", "ReactFlipToolkit", "Tippy", "TippyProps", "GraphQL", "Snackbar", "Locale", "classnames", "getAudioData", "colorExtractor"])
         define(api, name, pageOnly(`Spicetify.${name}`));
 
     // ---- Colors for themes ---------------------------------------------------------------------
@@ -1244,10 +1255,10 @@
     global.Mystify = Mystify;
     // Preserve the API and settings of extensions installed before the rename.
     global.Stopify = Mystify;
-    global.window = global.self = global;
+    if (!web) global.window = global.self = global;
     global.alert = (message) => notify(message);
-    global.navigator = { userAgent: `Mystify/${info.version}`, language: info.language, clipboard: { writeText: copy } };
-    for (const name of ["document", "MutationObserver", "HTMLElement", "customElements"]) define(global, name, pageOnly(name));
+    if (!web) global.navigator = { userAgent: `Mystify/${info.version}`, language: info.language, clipboard: { writeText: copy } };
+    if (!web) for (const name of ["document", "MutationObserver", "HTMLElement", "customElements"]) define(global, name, pageOnly(name));
 
     // ---- What the app says ---------------------------------------------------------------------
     const update = (state) => {
@@ -1351,5 +1362,6 @@
     };
     update(info.state);
     next = info.queue;
+    if (web) info.web.complete({ api, Control, request, send, act, run, report, notify, emit, pathOf, pages, URI, messages, state: () => now });
     return { tick, dispatch: (json) => { const m = JSON.parse(json); messages[m.type]?.(m); } };
 })

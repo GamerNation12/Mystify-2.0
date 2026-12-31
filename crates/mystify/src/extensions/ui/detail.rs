@@ -176,6 +176,11 @@ impl Desk {
                 if item.enabled && action(ui, tr("Reload"), Icon::Repeat, false) {
                     acts.push(Act::Reload);
                 }
+                if let Some(run) = item.run_id.filter(|_| item.running && item.meta.web) {
+                    if action(ui, tr("Open window"), Icon::ArrowsOut, true) {
+                        self.extensions.open_window(run);
+                    }
+                }
                 if !item.meta.update_url.is_empty() && action(ui, tr("Check for update"), Icon::Download, false) {
                     self.jobs.install_from_url(item.meta.update_url.clone(), false, Some(item.file.clone()));
                 }
@@ -193,6 +198,13 @@ impl Desk {
                 ui.hyperlink(tr("Open homepage"), &item.meta.homepage);
             }
 
+            if item.meta.web {
+                settings::setting_hint(ui, if cfg!(windows) {
+                    tr("This extension runs in a small built-in browser, which uses more memory while it is on. Its buttons show up in Mystify, everything else in a window of its own.")
+                } else {
+                    tr("This extension needs the built-in browser, which Mystify only has on Windows.")
+                });
+            }
             if item.needs_more {
                 ui.space(2.);
                 note(

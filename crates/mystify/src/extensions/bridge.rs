@@ -116,6 +116,10 @@ pub enum ApiRequest {
         uris: Vec<String>,
     },
     Profile,
+    /// A path in the catalog of Spotify's Web API, such as `tracks/…`.
+    SpotifyGet {
+        path: String,
+    },
 }
 
 /// Result of running an [`ApiRequest`] on the worker.
@@ -568,6 +572,10 @@ async fn run(api: ApiClient, user: &str, req: ApiRequest) -> Result<ApiOutcome, 
             }
             ApiOutcome::ok(json!(out))
         }
+        ApiRequest::SpotifyGet { path } => {
+            let url = catalog_url(&path)?;
+            ApiOutcome::ok(api.get_json(&url).await.map_err(failed("Couldn't read from Spotify"))?)
+        }
         ApiRequest::Profile => {
             let p = actions::load_profile(&api).await.map_err(failed("Couldn't load profile"))?;
             ApiOutcome::ok(json!({
@@ -577,6 +585,36 @@ async fn run(api: ApiClient, user: &str, req: ApiRequest) -> Result<ApiOutcome, 
             }))
         }
     })
+}
+
+/// The address of something in Spotify's catalog. What belongs to the account stays closed.
+fn catalog_url(path: &str) -> Result<String, String> {
+    const OPEN: [&str; 13] = [
+        "albums", "artists", "audio-analysis", "audio-features", "audiobooks", "browse", "episodes", "markets", "playlists",
+        "recommendations", "search", "shows", "tracks",
+    ];
+    let refuse = || format!("{path} is not a part of Spotify's catalog that extensions can read");
+    let url = reqwest::Url::parse(&format!("https://api.spotify.com/v1/{path}")).map_err(|_| refuse())?;
+    // Read it from the finished address: `..` and the like are gone there.
+    let mut parts = url.path_segments().ok_or_else(refuse)?;
+    let open = url.host_str() == Some("api.spotify.com")
+        && url.path().len() < 2000
+        && !url.path().contains('%')
+        && parts.next() == Some("v1")
+        && parts.next().is_some_and(|p| OPEN.contains(&p));
+    open.then(|| url.to_string()).ok_or_else(refuse)
+}
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_the_catalog_can_be_read() {
+        let get = super::catalog_url;
+        assert_eq!(get("tracks/1?market=DE").unwrap(), "https://api.spotify.com/v1/tracks/1?market=DE");
+        assert!(get("search?q=a%20b&type=track").is_ok());
+        for bad in ["me", "me/tracks", "tracks/../me", "tracks/%2e%2e/me", "../v2/tracks", "users/x", "", "/tracks", "tracks/a%2Fb"] {
+            assert!(get(bad).is_err(), "{bad}");
+        }
+    }
 }
 
 async fn playlist_contents(
