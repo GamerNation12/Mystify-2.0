@@ -360,6 +360,30 @@ fn listen(hwnd: HWND, view: &ICoreWebView2, desk: &Rc<Desk>, source: &Arc<Source
     Ok(())
 }
 
+/// Writes errors of the page into the log. The page itself is not told about those in Spotify's files,
+/// as they come from another address.
+fn overhear(view: &ICoreWebView2, source: &Arc<Source>) -> windows::core::Result<()> {
+    let mut token = 0;
+    unsafe {
+        view.GetDevToolsProtocolEventReceiver(w!("Runtime.exceptionThrown"))?.add_DevToolsProtocolEventReceived(
+            &DevToolsProtocolEventReceivedEventHandler::create(Box::new({
+                let source = source.clone();
+                move |_, event| {
+                    let Some(event) = event else { return Ok(()) };
+                    let json = text(|s| event.ParameterObjectAsJson(s));
+                    let what = serde_json::from_str::<serde_json::Value>(&json).unwrap_or_default();
+                    let error = &what["exceptionDetails"];
+                    let said = error["exception"]["description"].as_str().or(error["text"].as_str()).unwrap_or("?");
+                    source.say(&format!("error in the page: {}", said.replace('\n', " ").chars().take(900).collect::<String>()));
+                    Ok(())
+                }
+            })),
+            &mut token,
+        )?;
+        view.CallDevToolsProtocolMethod(w!("Runtime.enable"), w!("{}"), &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(()))))
+    }
+}
+
 /// Tries what the app is there for and writes what came of it into a folder. Returns true at the end.
 struct Check {
     folder: PathBuf,
@@ -442,6 +466,11 @@ pub fn run(check: Option<PathBuf>) -> i32 {
     };
     let desk = Rc::new(Desk::default());
     let (tx, answers) = mpsc::channel();
+    if check.is_some() {
+        if let Err(e) = overhear(&view, &source) {
+            source.say(&format!("errors of the page stay unheard: {e}"));
+        }
+    }
     let started = listen(hwnd, &view, &desk, &source, tx).and_then(|_| unsafe {
         // Spotify's page allows only its own scripts. Those of add-ons come from elsewhere.
         view.CallDevToolsProtocolMethod(w!("Page.setBypassCSP"), w!("{\"enabled\":true}"), &CallDevToolsProtocolMethodCompletedHandler::create(Box::new({

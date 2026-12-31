@@ -2,7 +2,6 @@
 (() => {
   const at = (window.__check ??= {});
   const s = window.Spicetify;
-  at.errors = s?._mystifyErrors;
   if (!at.started) {
     at.started = true;
     const config = [{ initDataTypes: ["cenc"], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }];
