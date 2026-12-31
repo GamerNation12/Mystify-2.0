@@ -1,5 +1,11 @@
 // Joins Spicetify and Spotify's page. Runs right after Spicetify's own code and before Spotify's.
 {
+  // The first errors, for `--check`.
+  const errors = (Spicetify._mystifyErrors = []);
+  const note = (e) => errors.length < 20 && errors.push(String(e?.stack ?? e).slice(0, 600));
+  addEventListener("error", (e) => note(e.error ?? e.message));
+  addEventListener("unhandledrejection", (e) => note(e.reason));
+
   const later = (find, then) => {
     const found = find();
     if (found) then(found);

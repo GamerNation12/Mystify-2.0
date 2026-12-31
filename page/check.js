@@ -1,11 +1,10 @@
 // What `--check` looks at, once a second. It is done when the add-ons of the test work.
 (() => {
-  const at = (window.__check ??= { errors: [] });
+  const at = (window.__check ??= {});
   const s = window.Spicetify;
+  at.errors = s?._mystifyErrors;
   if (!at.started) {
     at.started = true;
-    addEventListener("error", (e) => at.errors.push(String(e.message)));
-    addEventListener("unhandledrejection", (e) => at.errors.push(String(e.reason?.stack ?? e.reason).slice(0, 300)));
     const config = [{ initDataTypes: ["cenc"], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }];
     navigator.requestMediaKeySystemAccess("com.widevine.alpha", config).then(
       () => (at.playback = "Widevine is there"),
