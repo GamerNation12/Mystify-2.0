@@ -46,7 +46,7 @@ function Picture([string]$Name) {
 }
 function Memory { $all = Get-Process Mystify, msedgewebview2 -ErrorAction SilentlyContinue; "$([int](($all | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)) MB in $(@($all).Count) processes" }
 function Wait-Log([string]$For, [int]$Seconds = 60) {
-  foreach ($i in 1..($Seconds * 5)) { $line = Select-String -Path $log -Pattern $For -ErrorAction SilentlyContinue | Select-Object -First 1; if ($line) { return $line.Line }; Start-Sleep -Milliseconds 200 }
+  foreach ($i in 1..($Seconds * 5)) { $line = if (Test-Path $log) { Select-String -Path $log -Pattern $For | Select-Object -First 1 }; if ($line) { return $line.Line }; Start-Sleep -Milliseconds 200 }
 }
 # The log of the start before would answer too early.
 function Start-App { Remove-Item $log -ErrorAction SilentlyContinue; Start-Process $Exe -PassThru }
