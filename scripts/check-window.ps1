@@ -21,7 +21,7 @@ public static class Win {
 [void][Win]::SetProcessDPIAware()
 $failed = 0
 function Test([string]$What, [bool]$Good) { Write-Host "$(if ($Good) { 'ok    ' } else { 'FAILED' }) $What"; if (-not $Good) { $script:failed++ } }
-function Window { [Win]::FindWindow('MystifyWindow', $null) }
+function Window { [Win]::FindWindow('MystifyWindow', [NullString]::Value) }
 function Box { $b = New-Object Box; [void][Win]::GetWindowRect((Window), [ref]$b); $b }
 function Move-To($X, $Y) { [void][Win]::SetCursorPos($X, $Y); Start-Sleep -Milliseconds 60 }
 function Click($X, $Y) { Move-To $X $Y; [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
@@ -54,7 +54,8 @@ $log = "$home_/mystify.log"
 Set-Content "$home_/window.txt" '40 30 1000 650 0'
 
 $app = Start-Process $Exe -PassThru
-Start-Sleep -Milliseconds 700; Picture 'loading'
+foreach ($i in 1..50) { if ((Window) -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 100 }
+Start-Sleep -Milliseconds 400; Picture 'loading'
 $ready = Wait-Log 'ready after'
 Test "the page shows up: first start, $ready" ([bool]$ready)
 Start-Sleep 5; Write-Host "memory: $(Memory)"; Picture 'window'
