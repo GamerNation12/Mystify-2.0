@@ -17,6 +17,12 @@ installed there, with the cart button at the top. Spotify's desktop app is not n
 
 Settings, the sign-in and the log `mystify.log` are in `%LOCALAPPDATA%\Mystify Client`.
 
+Closing the window keeps the music going. The icon near the clock brings it back, and its menu has the
+buttons of the player and **Quit**.
+
+Reports about you to Google and about errors to Sentry are dropped. What Spotify counts itself, such as
+plays, is not touched.
+
 ## How it works
 
 | Where | What |
@@ -25,6 +31,7 @@ Settings, the sign-in and the log `mystify.log` are in `%LOCALAPPDATA%\Mystify C
 | `src/serve.rs` | Loads Spotify's code, patches it and keeps the result. |
 | `src/patch.rs` | The patches, which are those of `spicetify apply`. |
 | `page/loader.js` | Joins Spicetify and the page: finds Spotify's platform, adds the Marketplace, names parts. |
+| `page/native.js` | Makes the page look like an app: the buttons of the window, moving it, when to show it. |
 | `spicetify/`, `marketplace/` | The code of Spicetify and its Marketplace. |
 
 When Spotify changes its page, a patch can lose its place. `mystify.log` lists how often each was used.
@@ -37,7 +44,7 @@ cargo build --release
 ```
 
 `Mystify.exe --check <folder>` starts the app, opens the Marketplace, loads an extension, and writes
-`check.json` and a picture into the folder.
+`check.json` and a picture into the folder. `scripts/check-window.ps1` tries the window with the mouse.
 
 ## License
 

@@ -97,6 +97,7 @@
       sessionStorage.removeItem("mystify-back");
       if (back) Spicetify.Platform.History.push(back);
       Promise.all(files.map((f) => new Promise((ok) => add("script", { src: `${base}${f}.js`, async: false, onload: ok, onerror: ok })))).then(done);
+      loaded.then(() => (Spicetify._mystifyReady = true));
     }),
   );
 }

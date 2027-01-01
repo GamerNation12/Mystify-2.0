@@ -104,3 +104,13 @@ fn spicetify_steps_over_frames_of_other_sites() {
     assert_eq!(patch::spicetify(original).matches("Object.values(e).filter(x=>").count(), 2);
     assert!(!patch::spicetify(original).contains("return Object.values(e)}"));
 }
+
+#[test]
+fn only_reports_to_others_are_dropped() {
+    for url in ["https://o22381.ingest.sentry.io/api/1", "https://www.googletagmanager.com/gtm.js?id=1", "https://open.spotifycdn.com/cdn/js/gtm.1.js"] {
+        assert!(serve::unwanted(url), "{url}");
+    }
+    for url in ["https://gew4-spclient.spotify.com/gabo-receiver-service/v3/events", "https://open.spotify.com/?x=https://a.ingest.sentry.io/", "https://www.google.com/recaptcha/api.js"] {
+        assert!(!serve::unwanted(url), "{url}");
+    }
+}

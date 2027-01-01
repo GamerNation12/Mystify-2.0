@@ -141,6 +141,15 @@ impl Source {
         format!("{}\nSpicetify.Config={config};\n{}\n{code}", patch::spicetify(include_str!("../spicetify/spicetifyWrapper.js")), include_str!("../page/loader.js"))
     }
 }
+/// Whether this only reports on the listener or on errors to others. Spotify's own count of what was
+/// played is not among them: artists are paid by it.
+pub fn unwanted(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    host.ends_with(".ingest.sentry.io") || ["www.googletagmanager.com", "www.google-analytics.com"].contains(&host) || rest.starts_with("open.spotifycdn.com/cdn/js/gtm")
+}
+pub const UNWANTED: [&str; 4] = ["https://*.ingest.sentry.io/*", "https://www.googletagmanager.com/*", "https://www.google-analytics.com/*", "https://open.spotifycdn.com/cdn/js/gtm*"];
+
 /// Something that is different for every build with different patches.
 fn build() -> &'static str {
     static BUILD: OnceLock<String> = OnceLock::new();

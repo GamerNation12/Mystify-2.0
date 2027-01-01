@@ -45,19 +45,16 @@ jobs:
           $app = Start-Process target/release/Mystify.exe -ArgumentList '--check', $folder -PassThru
           if (-not $app.WaitForExit(150000)) { $app.Kill(); Write-Host 'It did not end' }
           Get-Content "$folder/check.json", "$folder/mystify.log" -ErrorAction Continue
-          if ($app.ExitCode -ne 0 -and (Test-Path "$folder/check.png")) {
-            # A small picture in the log, for those who cannot download the files.
-            Add-Type -AssemblyName System.Drawing
-            $large = [Drawing.Image]::FromFile("$folder/check.png")
-            $small = New-Object Drawing.Bitmap $large, 640, ([int](640 * $large.Height / $large.Width))
-            $small.Save("$folder/small.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-            Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$folder/small.jpg")))"
-          }
           exit $app.ExitCode
+      - name: Does the window behave?
+        if: always()
+        shell: pwsh
+        run: scripts/check-window.ps1 target/release/Mystify.exe "$env:RUNNER_TEMP/check"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: check
           path: |
-            ${{ runner.temp }}/check/check.*
+            ${{ runner.temp }}/check/*.png
+            ${{ runner.temp }}/check/check.json
             ${{ runner.temp }}/check/mystify.log
