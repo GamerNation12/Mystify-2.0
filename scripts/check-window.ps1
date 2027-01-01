@@ -8,6 +8,7 @@ using System; using System.Runtime.InteropServices;
 public struct Box { public int Left, Top, Right, Bottom; }
 public static class Win {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr w, System.Text.StringBuilder t, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Box b);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
@@ -22,6 +23,7 @@ public static class Win {
 $failed = 0
 function Test([string]$What, [bool]$Good) { Write-Host "$(if ($Good) { 'ok    ' } else { 'FAILED' }) $What"; if (-not $Good) { $script:failed++ } }
 function Window { [Win]::FindWindow('MystifyWindow', [NullString]::Value) }
+function Title-Is([string]$Like) { $t = New-Object Text.StringBuilder 300; [void][Win]::GetWindowText((Window), $t, 300); Write-Host "title: $t"; "$t" -match $Like }
 function Box { $b = New-Object Box; [void][Win]::GetWindowRect((Window), [ref]$b); $b }
 function Move-To($X, $Y) { [void][Win]::SetCursorPos($X, $Y); Start-Sleep -Milliseconds 60 }
 function Click($X, $Y) { Move-To $X $Y; [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
@@ -46,6 +48,8 @@ function Memory { $all = Get-Process Mystify, msedgewebview2 -ErrorAction Silent
 function Wait-Log([string]$For, [int]$Seconds = 60) {
   foreach ($i in 1..($Seconds * 5)) { $line = Select-String -Path $log -Pattern $For -ErrorAction SilentlyContinue | Select-Object -First 1; if ($line) { return $line.Line }; Start-Sleep -Milliseconds 200 }
 }
+# The log of the start before would answer too early.
+function Start-App { Remove-Item $log -ErrorAction SilentlyContinue; Start-Process $Exe -PassThru }
 function Quit($App) { [void][Win]::PostMessage((Window), 0x111, [IntPtr]5, [IntPtr]::Zero); $App.WaitForExit(15000) }
 
 $env:LOCALAPPDATA = "$Folder/person"
@@ -53,7 +57,7 @@ $home_ = New-Item -ItemType Directory -Force "$env:LOCALAPPDATA/Mystify Client"
 $log = "$home_/mystify.log"
 Set-Content "$home_/window.txt" '40 30 1000 650 0'
 
-$app = Start-Process $Exe -PassThru
+$app = Start-App
 foreach ($i in 1..50) { if ((Window) -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 100 }
 Start-Sleep -Milliseconds 400; Picture 'loading'
 $ready = Wait-Log 'ready after'
@@ -73,16 +77,16 @@ $second = Start-Process $Exe -PassThru; [void]$second.WaitForExit(10000); Start-
 Test 'a second start brings it back' ($second.HasExited -and [Win]::IsWindowVisible((Window)))
 Test 'it quits' (Quit $app)
 
-$app = Start-Process $Exe -PassThru
-$ready = Wait-Log 'ready after'; Test "second start, $ready" ([bool]$ready)
+$app = Start-App
+$ready = Wait-Log 'ready after'; Test "second start, $ready" ([bool]$ready); Start-Sleep 1
 $b = Box; Test 'the window is where it was' ([Math]::Abs($b.Left - $a.Left) -lt 9)
 # Spotify's page to sign in, and the way back from it.
-$b = Box; Click ($b.Right - 8 - 196) ($b.Top + 32); Start-Sleep 7; Picture 'login'
-$b = Box; Click ($b.Left + 8 + 23) ($b.Top + 16); Start-Sleep 7; Picture 'back'
+$b = Box; Click ($b.Right - 8 - 196) ($b.Top + 32); Start-Sleep 7; Picture 'login'; Test 'the page to sign in opens' (Title-Is '(?i)log ?in')
+$b = Box; Click ($b.Left + 8 + 23) ($b.Top + 16); Start-Sleep 7; Picture 'back'; Test 'the arrow leads back' (-not (Title-Is '(?i)log ?in'))
 Test 'it quits again' (Quit $app)
 
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--host-resolver-rules="MAP * ~NOTFOUND"'
-$app = Start-Process $Exe -PassThru
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--proxy-server=127.0.0.1:9'
+$app = Start-App
 Test 'without a connection it says so' ([bool](Wait-Log 'could not be opened' 40)); Start-Sleep 1; Picture 'offline'
 [void](Quit $app)
 if (-not $app.HasExited) { $app.Kill() }
