@@ -8,7 +8,6 @@ using System; using System.Runtime.InteropServices;
 public struct Box { public int Left, Top, Right, Bottom; }
 public static class Win {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr w, System.Text.StringBuilder t, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Box b);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
@@ -23,7 +22,6 @@ public static class Win {
 $failed = 0
 function Test([string]$What, [bool]$Good) { Write-Host "$(if ($Good) { 'ok    ' } else { 'FAILED' }) $What"; if (-not $Good) { $script:failed++ } }
 function Window { [Win]::FindWindow('MystifyWindow', [NullString]::Value) }
-function Title-Is([string]$Like) { $t = New-Object Text.StringBuilder 300; [void][Win]::GetWindowText((Window), $t, 300); Write-Host "title: $t"; "$t" -match $Like }
 function Box { $b = New-Object Box; [void][Win]::GetWindowRect((Window), [ref]$b); $b }
 function Move-To($X, $Y) { [void][Win]::SetCursorPos($X, $Y); Start-Sleep -Milliseconds 60 }
 function Click($X, $Y) { Move-To $X $Y; [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
@@ -81,14 +79,20 @@ $app = Start-App
 $ready = Wait-Log 'ready after'; Test "second start, $ready" ([bool]$ready); Start-Sleep 1
 $b = Box; Test 'the window is where it was' ([Math]::Abs($b.Left - $a.Left) -lt 9)
 # Spotify's page to sign in, and the way back from it.
-$b = Box; Click ($b.Right - 8 - 196) ($b.Top + 32); Start-Sleep 7; Picture 'login'; Test 'the page to sign in opens' (Title-Is '(?i)log ?in')
-$b = Box; Click ($b.Left + 8 + 23) ($b.Top + 16); Start-Sleep 7; Picture 'back'; Test 'the arrow leads back' (-not (Title-Is '(?i)log ?in'))
+$b = Box; Click ($b.Right - 8 - 196) ($b.Top + 32); Start-Sleep 7; Picture 'login'; Test 'the page to sign in opens' ([bool](Wait-Log 'opens accounts.spotify.com' 1))
+$b = Box; Click ($b.Left + 8 + 23) ($b.Top + 16); Start-Sleep 7; Picture 'back'; Test 'the arrow leads back' ((Select-String -Path $log -Pattern '^opens ' | Select-Object -Last 1).Line -eq 'opens open.spotify.com')
 Test 'it quits again' (Quit $app)
 
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--proxy-server=127.0.0.1:9'
-$app = Start-App
-Test 'without a connection it says so' ([bool](Wait-Log 'could not be opened' 40)); Start-Sleep 1; Picture 'offline'
-[void](Quit $app)
-if (-not $app.HasExited) { $app.Kill() }
+# Spotify's address leads nowhere for a moment. Only on a machine that is thrown away afterwards.
+if ($env:CI) {
+  $hosts = "$env:SystemRoot/System32/drivers/etc/hosts"; $before = Get-Content $hosts -Raw
+  Add-Content $hosts "`n127.0.0.1 open.spotify.com`n::1 open.spotify.com"; ipconfig /flushdns | Out-Null
+  $app = Start-App
+  Test 'without a connection it says so' ([bool](Wait-Log 'could not be opened' 40)); Start-Sleep 1; Picture 'offline'
+  Set-Content $hosts $before; ipconfig /flushdns | Out-Null
+  $b = Box; Click ([int](($b.Left + $b.Right) / 2)) ([int](($b.Top + $b.Bottom) / 2))
+  Test 'and a click tries again' ([bool](Wait-Log 'ready after' 40))
+  Test 'it quits at last' (Quit $app)
+}
 Get-Content $log
 exit $failed

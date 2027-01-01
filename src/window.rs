@@ -652,6 +652,8 @@ fn listen(app: &Rc<App>, answers: mpsc::Sender<Answered>) -> windows::core::Resu
                             let mut number = 0;
                             event.NavigationId(&mut number)?;
                             app.navigation.set(number);
+                            // Only the site: the rest can hold secrets while one signs in.
+                            app.source.say(&format!("opens {}", url.split('/').nth(2).unwrap_or("nothing")));
                             app.cover(Cover::Loading);
                         }
                         Way::App => {
